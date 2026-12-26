@@ -170,6 +170,53 @@ NAV[3][2]=()=>rep()+extra();
 NAV[0][2]=()=>home()+S.docs.filter(o=>left(o.d)<=30).map(o=>`<div class="c">⚠ ${esc(o.n)}: ${left(o.d)} ditë deri në skadim</div>`).join('')+(S.defects.some(f=>!f.ok)?'<div class="c">⚠ Keni defekte të hapura</div>':'');
 NAV.push(['Mjetet','M14 6a4 4 0 004 5l-9 9-4-4 9-9a4 4 0 000-1zM15 3l6 6',tools]);
 
+// ---------- Dizajni profesional ----------
+document.head.insertAdjacentHTML('beforeend',`<style>
+body{background:radial-gradient(120% 40% at 50% 0,rgba(255,176,0,.13),transparent),var(--bg)}
+.c{border:1px solid var(--ln);border-radius:18px;padding:16px}h1{font-size:25px;letter-spacing:-.4px}
+h3{display:flex;align-items:center;gap:8px;font-size:16px}h3 svg{margin:0;color:var(--ac);width:20px;height:20px;flex:none}
+button{min-height:44px;border-radius:12px}button.danger{background:none;color:#ff6b6b;border:1px solid #ff6b6b66}button:active{transform:scale(.97)}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--ac)}
+nav{border-top:1px solid var(--ln)}nav button{border-radius:14px}nav .on{background:rgba(255,176,0,.14)}
+.hero{display:flex;justify-content:space-between;align-items:center;gap:10px;background:linear-gradient(135deg,#ffc233,#f08c00);color:#161616;border:0}
+.hero small{color:#3b2a00}.hero b{display:block;font-size:26px}.hero svg{width:92px;height:60px;margin:0;stroke-width:1.5;flex:none}
+.ring{width:132px;height:132px;border-radius:50%;display:grid;place-items:center;flex:none}
+.ring div{width:102px;height:102px;border-radius:50%;background:var(--card);display:grid;place-content:center;text-align:center;font-size:24px;font-weight:800}
+.row{display:flex;gap:14px;align-items:center}.row p{margin:6px 0}
+.tile{margin:0}.tile svg{margin:0 0 6px;color:var(--ac)}.tile b{font-size:23px;display:block}
+.bars{display:flex;align-items:flex-end;gap:2px;height:110px;border-bottom:1px solid var(--ln)}.bars i{flex:1;border-radius:3px 3px 0 0;min-height:2px}
+.axis{display:flex;justify-content:space-between}.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.week b{display:block;border-radius:8px;padding:8px 0;color:#fff}
+</style>`);
+const ic=p=>`<svg viewBox="0 0 24 24"><path d="${p}"/></svg>`;
+const I={clock:'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2',moon:'M20 14A8 8 0 0110 4a8 8 0 1010 10z',plus:'M12 5v14M5 12h14',cal:'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',euro:'M17 6a7 7 0 100 12M4 10h9M4 14h9',chart:'M5 21V10M12 21V3M19 21v-7',road:'M8 3L4 21M16 3l4 18M12 5v2M12 11v2M12 17v2',shield:'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z'};
+const card=(icon,title,body)=>`<div class="c"><h3>${ic(I[icon])}${title}</h3>${body}</div>`;
+const tile=(icon,l,v)=>`<div class="c tile">${ic(I[icon])}<small>${l}</small><b>${v}</b></div>`;
+function go(i){tab=i;cur=new Date();sel=iso(cur);draw();scrollTo(0,0)}
+NAV[0][2]=()=>{const n=new Date(),y=n.getFullYear(),m=n.getMonth(),r=calc(y,m),td=S.days[iso(n)],done=r.h+r.abs,pc=Math.round(done/(S.cfg.norm||1)*100);
+let pd=new Date(y,m,+S.cfg.payday,12);if(iso(pd)<iso(n))pd.setMonth(pd.getMonth()+1);
+const days=[...Array(new Date(y,m+1,0).getDate())].map((_,i)=>{const d=S.days[iso(new Date(y,m,i+1,12))];return `<i style="height:${d?Math.min(100,d.h/12*100):0}%;background:${d?T[d.t][1]:'var(--ln)'}"></i>`}).join('');
+const week=[...Array(7)].map((_,i)=>{const x=new Date(y,m,n.getDate()+i,12),d=S.days[iso(x)];return `<div><small>${['Di','Hë','Ma','Më','En','Pr','Sh'][x.getDay()]} ${x.getDate()}</small><b style="background:${d?T[d.t][1]:'var(--ln)'}">${d?d.t:'–'}</b></div>`}).join('');
+const cnt={};r.list.forEach(([,d])=>cnt[d.t]=(cnt[d.t]||0)+1);
+const g=r.gross||1,a=r.net-r.free+r.ded,p1=a/g*100,p2a=p1+r.tax/g*100;
+const nets=[...Array(12)].map((_,k)=>{const q=calc(y,k);return q.list.length?Math.max(0,q.net):0}),mx=Math.max(1,...nets);
+const warn=S.docs.filter(o=>left(o.d)<=30).map(o=>`<p>${esc(o.n)}: ${left(o.d)} ditë deri në skadim</p>`).join('')+(S.defects.some(f=>!f.ok)?'<p>Keni defekte të hapura</p>':'');
+return `<h1>Përshëndetje, Shëndrit</h1><small id="off">${offline}</small>
+<div class="c hero"><div><small>Sot, ${n.getDate()}.${m+1}.${y}</small><b>${td?T[td.t][0]:'Pa regjistrim'}</b><small>Paga pas ${Math.round((pd-dt(iso(n)))/864e5)} ditësh</small></div>${ic('M2 7h13l-2 8H4zM16 9h4l2 4v3h-6M2 17h20M6 17a2 2 0 100 4 2 2 0 000-4M18 17a2 2 0 100 4 2 2 0 000-4')}</div>
+${warn?card('shield','Paralajmërime',warn):''}
+${card('clock','Norma mujore',`<div class="row"><div class="ring" style="background:conic-gradient(var(--ac) ${Math.min(pc,100)}%,var(--ln) 0)"><div>${pc}%</div></div><div><p><small>Të realizuara</small><br><b>${done} orë</b></p><p><small>Norma</small><br><b>${S.cfg.norm} orë</b></p><p><small>${done>S.cfg.norm?'Mbi normë':'Kanë mbetur'}</small><br><b>${Math.abs(S.cfg.norm-done)} orë</b></p></div></div>`)}
+<div class="g" style="margin-bottom:12px">${tile('clock','Orë pune',r.h)+tile('moon','Orë nate',r.n)+tile('plus','Orë shtesë',r.ot)+tile('cal','Vikend / festë',r.w+' / '+r.f)+tile('road','Xhiro',r.rr)+tile('road','Km / orë motori',r.km.toFixed(0))}</div>
+${card('cal','7 ditët në vijim',`<div class="week">${week}</div>`)}
+${card('chart','Orët sipas ditëve',`<div class="bars">${days}</div><small class="axis"><span>1</span><span>15</span><span>fundi i muajit</span></small>`)}
+${card('euro','Paga e muajit (vlerësim)',`<div class="row"><div class="ring" style="background:conic-gradient(#37b24d ${p1}%,#f03e3e 0 ${p2a}%,#4dabf7 0)"><div style="font-size:17px">${eur(r.net)}<small>neto</small></div></div><div><p><small>Bruto</small><br><b>${eur(r.gross)}</b></p><p><i class="dot" style="background:#37b24d"></i>Pas ndalesave ligjore ${eur(a)}</p><p><i class="dot" style="background:#f03e3e"></i>Tatimi ${eur(r.tax)}</p><p><i class="dot" style="background:#4dabf7"></i>Pensioni ${eur(r.pens)}</p></div></div>`)}
+${card('moon','Ndërrimet e muajit',Object.entries(cnt).map(([k,v])=>`<small>${T[k][0]}: ${v} ditë</small><div class="bar" style="height:8px;margin:4px 0 10px"><i style="width:${v/r.list.length*100}%;background:${T[k][1]}"></i></div>`).join('')||'Shtoni ndërrimet te Kalendari.')}
+${card('chart','Neto gjatë vitit '+y,`<div class="bars">${nets.map(v=>`<i style="height:${v/mx*100}%;background:var(--ac)"></i>`).join('')}</div><small class="axis"><span>Jan</span><span>Qer</span><span>Dhj</span></small>`)}
+<div class="g"><button onclick="go(1)">Shto ndërrim</button><button onclick="go(4)">Kontrollo damperin</button></div>`};
+// ikona në titujt e faqeve të tjera dhe butonat e fshirjes me të kuqe
+const vizato=draw;
+draw=function(){vizato();document.querySelectorAll('#m h3:not(:has(svg))').forEach(h=>{const t=h.textContent;h.insertAdjacentHTML('afterbegin',ic(I[/pag|Bruto/i.test(t)?'euro':/Defekt|Kontrol|Urgj|Dokument|Sigur/i.test(t)?'shield':/Viti|Neto|Ditari/i.test(t)?'chart':'cal']))});
+document.querySelectorAll('#m button').forEach(b=>{if(/^(Fshi|Pastro)/.test(b.textContent))b.classList.add('danger')})};
+
 draw();
 if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(()=>{offline='✓ Gati për punë offline';if($('off'))$('off').textContent=offline})}
 </script></body></html>
