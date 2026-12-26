@@ -117,7 +117,7 @@ function rep(){const y=cur.getFullYear(),r=calc(y,cur.getMonth()),all=Object.ent
 function down(n,s,t){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:t}));a.download=n;a.click()}
 function csv(){const q=v=>'"'+String(v??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"',r=calc(cur.getFullYear(),cur.getMonth());
  const L=[['Data','Ndërrimi','Orë','Natë','Damperi','Sektori','Xhiro','Nga','Deri','Shënime'],...r.list.map(([k,d])=>[k,T[d.t][0],d.h,d.n,d.dm,d.vend,d.rr,d.km1,d.km2,d.note]),['Bruto',r.gross.toFixed(2)],['Neto',r.net.toFixed(2)]];
- down('raporti-'+iso(cur).slice(0,7)+'.csv','\ufeff'+L.map(x=>x.map(q).join(';')).join('\r\n'),'text/csv')}
+ down(emri(ym()).replace(/ /g,'-')+'.csv','\ufeff'+L.map(x=>x.map(q).join(';')).join('\r\n'),'text/csv')}
 async function imp(f){try{const d=JSON.parse(await f.text());if(!d.days||!d.cfg||!Object.values(d.days).every(x=>T[x.t]))throw 0;if(!confirm('Të zëvendësohen të dhënat aktuale?'))return;
  for(const x of Object.values(d.days)){x.h=+x.h||0;x.n=+x.n||0}S={...DEF,...d,cfg:{...DEF.cfg,...d.cfg}};save();location.reload()}catch(e){alert('Skedar i pavlefshëm')}}
 function wipe(){if(confirm('Të fshihen të GJITHA të dhënat? Kjo nuk kthehet.')){localStorage.removeItem(KEY);location.reload()}}
@@ -159,13 +159,15 @@ ${S.docs.map((o,i)=>`<p>${esc(o.n)}: ${esc(o.d)} (${left(o.d)} ditë)</p>${x('do
 function ics(){const H={1:[6,14],2:[14,22],3:[22,6],D:[6,18]},f=(d,h)=>iso(d).replace(/-/g,'')+'T'+p2(h)+'0000';
 const E=Object.entries(S.days).filter(([k,d])=>k.startsWith(ym())&&H[d.t]).map(([k,d])=>{const a=dt(k),b=dt(k),[s,e]=H[d.t];if(e<s)b.setDate(b.getDate()+1);return ['BEGIN:VEVENT','UID:'+k+'@damperi','DTSTAMP:'+f(new Date(),0),'DTSTART:'+f(a,s),'DTEND:'+f(b,e),'SUMMARY:Ndërrimi '+T[d.t][0],'END:VEVENT'].join('\r\n')});
 if(!E.length)return alert('S’ka ndërrime këtë muaj');down('orari-'+ym()+'.ics',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//damperi//sq',...E,'END:VCALENDAR'].join('\r\n'),'text/calendar')}
-const summary=()=>{const r=calc(cur.getFullYear(),cur.getMonth());return `Shëndrit, raporti ${ym()}: ${r.h} orë, ${r.n} nate, ${r.ot} shtesë, ${r.rr} xhiro. Bruto ${eur(r.gross)}, Neto ${eur(r.net)}`};
-function keep(){S.saved.unshift({d:today(),t:summary()});save();draw()}
+const MUAJT=['Janar','Shkurt','Mars','Prill','Maj','Qershor','Korrik','Gusht','Shtator','Tetor','Nëntor','Dhjetor'];
+const emri=m=>'Raporti '+MUAJT[+m.slice(5)-1]+' '+m.slice(0,4);
+const summary=()=>{const r=calc(cur.getFullYear(),cur.getMonth());return `Shëndrit, ${emri(ym())}: ${r.h} orë, ${r.n} nate, ${r.ot} shtesë, ${r.rr} xhiro. Bruto ${eur(r.gross)}, Neto ${eur(r.net)}`};
+function keep(){const m=ym(),i=S.saved.findIndex(s=>s.m===m);if(i>=0&&!confirm(emri(m)+' ekziston. Ta përditësoj?'))return;if(i>=0)S.saved.splice(i,1);S.saved.unshift({m,d:today(),t:summary()});S.saved.sort((a,b)=>String(b.m||'').localeCompare(a.m||''));save();draw();alert('U ruajt: '+emri(m))}
 function extra(){const y=cur.getFullYear(),v=[...Array(12)].map((_,m)=>{const q=calc(y,m);return q.list.length?Math.max(0,q.net):0}),max=Math.max(1,...v),r=calc(y,cur.getMonth()),sl=S.slip[ym()];
 return `<div class="c np"><h3>Neto sipas muajve (1–12)</h3><div style="display:flex;gap:3px;height:90px;align-items:flex-end">${v.map(n=>`<div style="flex:1;background:var(--ac);height:${n/max*100}%"></div>`).join('')}</div></div>
 <div class="c"><h3>Krahaso me fletëpagesën</h3>${inp('slip','Neto e pranuar €',sl??'')}<button onclick="S.slip[ym()]=$('slip').value;save();draw()">Ruaj</button>${sl?`<p>Dallimi: <b>${eur(sl-r.net)}</b></p>`:''}</div>
-<div class="c np"><h3>Veprime</h3><button onclick="keep()">Ruaj raportin e muajit</button><button onclick="share(summary())">Ndaje (WhatsApp, Viber…)</button><button onclick="ics()">Orari në kalendarin e telefonit</button><button onclick="delMonth()">Fshi ditët e muajit</button></div>
-<div class="c"><h3>Raportet e ruajtura</h3>${S.saved.map((s,i)=>`<p>${esc(s.d)}: ${esc(s.t)}</p>${x('saved',i)}`).join('')||'Ende asnjë.'}</div>`}
+<div class="c np"><h3>Veprime</h3><button onclick="keep()">Ruaj ${emri(ym())}</button><button onclick="share(summary())">Ndaje (WhatsApp, Viber…)</button><button onclick="ics()">Orari në kalendarin e telefonit</button><button onclick="delMonth()">Fshi ditët e muajit</button></div>
+<div class="c"><h3>Raportet e ruajtura</h3>${S.saved.map((s,i)=>{const m=s.m||(String(s.t).match(/\d{4}-\d{2}/)||[])[0];return `<details style="border-bottom:1px solid var(--ln);padding:10px 0"><summary><b>${m?esc(emri(m)):'Raport'}</b></summary><p>${esc(s.t)}</p><small>Ruajtur më ${esc(s.d)}</small><button onclick="share(S.saved[${i}].t)">Dërgo</button>${x('saved',i)}</details>`}).join('')||'Ende asnjë.'}</div>`}
 NAV[3][2]=()=>rep()+extra();
 NAV[0][2]=()=>home()+S.docs.filter(o=>left(o.d)<=30).map(o=>`<div class="c">⚠ ${esc(o.n)}: ${left(o.d)} ditë deri në skadim</div>`).join('')+(S.defects.some(f=>!f.ok)?'<div class="c">⚠ Keni defekte të hapura</div>':'');
 NAV.push(['Mjetet','M14 6a4 4 0 004 5l-9 9-4-4 9-9a4 4 0 000-1zM15 3l6 6',tools]);
@@ -216,6 +218,15 @@ ${card('chart','Neto gjatë vitit '+y,`<div class="bars">${nets.map(v=>`<i style
 const vizato=draw;
 draw=function(){vizato();document.querySelectorAll('#m h3:not(:has(svg))').forEach(h=>{const t=h.textContent;h.insertAdjacentHTML('afterbegin',ic(I[/pag|Bruto/i.test(t)?'euro':/Defekt|Kontrol|Urgj|Dokument|Sigur/i.test(t)?'shield':/Viti|Neto|Ditari/i.test(t)?'chart':'cal']))});
 document.querySelectorAll('#m button').forEach(b=>{if(/^(Fshi|Pastro)/.test(b.textContent))b.classList.add('danger')})};
+
+// ---------- Hyrje me një prekje dhe raportet me emër muaji ----------
+function hyrje(k){const d=S.days[k],puna=d&&'123D'.includes(d.t),t=puna&&d.t!=='D'?d.t:'1';
+ if(d&&!puna&&!confirm('Kjo ditë është shënuar: '+T[d.t][0]+'. Ta zëvendësoj me 8 orë pune?'))return;
+ del(()=>{S.days[k]={...d,t,h:8,n:t==='3'?8:0,in:1}});$('undo').textContent='U regjistruan 8 orë për '+k.split('-').reverse().join('.')+'. Kthe'}
+const kalendari=NAV[1][2];
+NAV[1][2]=()=>{const d=S.days[sel];return kalendari().replace('<label>Ndërrimi',`<button style="min-height:56px;font-size:18px;margin:8px 0 14px;background:#37b24d" onclick="hyrje(sel)">${d&&d.in?'✓ Hyrja e regjistruar ('+d.h+' orë)':'Hyrje (8 orë)'}</button><label>Ndërrimi`)};
+const paneli=NAV[0][2];
+NAV[0][2]=()=>paneli().replace('<div class="c hero">',`<button style="min-height:56px;font-size:18px;margin:8px 0 12px;background:#37b24d" onclick="hyrje(today())">${S.days[today()]?.in?'✓ Hyrja e sotme u regjistrua':'Hyrje sot (8 orë)'}</button><div class="c hero">`);
 
 draw();
 if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(()=>{offline='✓ Gati për punë offline';if($('off'))$('off').textContent=offline})}
