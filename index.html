@@ -1,0 +1,134 @@
+<!DOCTYPE html><html lang="sq"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#171a1d"><title>Damperi KEK</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{--bg:#171a1d;--card:#23282d;--tx:#f2f0ea;--mu:#9aa3ab;--ac:#ffb000;--ln:#353c43}
+.light{--bg:#eceef0;--card:#fff;--tx:#1b1f23;--mu:#59636c;--ac:#b86e00;--ln:#d5dade}
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--tx);padding:env(safe-area-inset-top) 0 calc(84px + env(safe-area-inset-bottom))}
+main{max-width:520px;margin:auto;padding:12px}h1{font-size:22px}h3{margin:0 0 8px}
+.c{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g b{display:block;font-size:22px}small{color:var(--mu)}
+.bar{height:18px;background:var(--ln);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:repeating-linear-gradient(45deg,#ffb000 0 10px,#222 10px 16px)}
+input,select,button,textarea{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:10px;width:100%}
+label{display:block;font-size:13px;color:var(--mu);margin-bottom:6px}button{background:var(--ac);color:#111;border:0;font-weight:700;margin-top:6px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}.cal button{padding:6px 0;margin:0;min-height:48px;background:var(--bg);color:var(--tx);font-weight:400}
+.cal .f{outline:2px solid #e5484d}.cal .s{outline:3px solid var(--tx)}.cal span{display:block;font-size:11px;border-radius:4px;color:#fff}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding:4px 4px env(safe-area-inset-bottom)}
+nav button{background:none;color:var(--mu);font-size:11px;margin:0;padding:8px 0}nav .on{color:var(--ac)}svg{width:24px;height:24px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid var(--ln);padding:5px;text-align:right}td:first-child,th:first-child{text-align:left}
+@media print{nav,button,.np{display:none!important}body{background:#fff;color:#000}.c{background:#fff}}
+</style></head><body><main id="m"></main><nav id="n"></nav>
+<script>
+// ---------- Të dhënat ruhen vetëm në këtë telefon ----------
+const KEY='damperi_v1';
+const DEF={days:{},theme:'dark',extra:{},cfg:{mode:'m',base:600,hour:3.5,years:0,exp:0.5,norm:168,ot:30,night:30,wk:50,hol:50,pens:1,payday:5,leave:20,holidays:'',pattern:'1,1,2,2,3,3,L,L'}};
+let S;try{const r=JSON.parse(localStorage.getItem(KEY)||'{}');S={...DEF,...r,cfg:{...DEF.cfg,...r.cfg}}}catch(e){S=structuredClone(DEF)}
+// shtesat: n=emri, a=shuma mujore €, tx=1 tatohet (hyn në bruto), 0 shtohet direkt në neto
+if(!S.cfg.items)S.cfg.items=[['Shujta (buka)','meal'],['Transporti','trans'],['Rrezikshmëri / kushte','risk']].map(([n,k])=>({n,a:+S.cfg[k]||0,tx:1}));
+for(const k of['meal','trans','risk'])delete S.cfg[k];
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('Ruajtja dështoi!')}};
+// kodi: [emri, ngjyra, orë, orë nate]
+const T={'1':['Mëngjes','#2f80ed',8,0],'2':['Pasdite','#c2710c',8,0],'3':['Natë','#6e56cf',8,8],D:['12 orë','#0f8b8d',12,0],L:['Ditë e lirë','#687078',0,0],V:['Pushim vjetor','#2b8a3e',0,0],M:['Pushim mjekësor','#c92a2a',0,0],F:['Festë (pushim)','#a61e4d',0,0]};
+const $=i=>document.getElementById(i),p2=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()),dt=s=>new Date(s+'T12:00');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let tab=0,cur=new Date(),sel=iso(cur);
+
+// ---------- Festat zyrtare ----------
+function easter(y,orth){ // algoritmi i Pashkëve
+ if(orth){const d=(19*(y%19)+15)%30,e=(2*(y%4)+4*(y%7)-d+34)%7;return new Date(y,3,d+e+4,12)}
+ const a=y%19,b=y/100|0,c=y%100,h=(19*a+b-(b/4|0)-((b-((b+8)/25|0)+1)/3|0)+15)%30,l=(32+2*(b%4)+2*(c/4|0)-h-c%4)%7,x=h+l-7*((a+11*h+22*l)/451|0)+114;return new Date(y,(x/31|0)-1,x%31+1,12)}
+// Bajramet sipas hënës: data të përafërta, verifikoni çdo vit
+const BAJ={2025:['03-30','06-06'],2026:['03-20','05-27'],2027:['03-10','05-17'],2028:['02-26','05-05'],2029:['02-14','04-24'],2030:['02-04','04-13']};
+const HC={};
+function holidays(y){if(HC[y])return HC[y];
+ const L=[['01-01','Viti i Ri'],['01-02','Viti i Ri'],['01-07','Krishtlindjet Ortodokse'],['02-17','Dita e Pavarësisë'],['04-09','Dita e Kushtetutës'],['05-01','Dita e Punëtorëve'],['05-09','Dita e Evropës'],['12-25','Krishtlindjet']].map(([d,n])=>[y+'-'+d,n]);
+ for(const o of[0,1]){const e=easter(y,o);e.setDate(e.getDate()+1);L.push([iso(e),o?'Pashkët Ortodokse':'Pashkët Katolike'])}
+ (BAJ[y]||[]).forEach((d,i)=>L.push([y+'-'+d,i?'Kurban Bajrami':'Fitër Bajrami']));
+ S.cfg.holidays.split(',').map(x=>x.trim()).filter(x=>x.startsWith(y+'-')).forEach(x=>L.push([x,'Festë e shtuar']));
+ const H={};L.forEach(([d,n])=>H[d]=H[d]?H[d]+', '+n:n);
+ // zëvendësimi: festa në vikend kalon në ditën e parë të lirë të punës
+ L.sort().forEach(([d,n])=>{const x=dt(d);if(x.getDay()%6)return;do x.setDate(x.getDate()+1);while(!(x.getDay()%6)||H[iso(x)]);H[iso(x)]='Zëvendësim: '+n});
+ return HC[y]=H}
+const hol=d=>holidays(+d.slice(0,4))[d];
+
+// ---------- Llogaritja e pagës ----------
+function calc(y,m){const c=S.cfg,pre=y+'-'+p2(m+1),r={h:0,n:0,w:0,f:0,abs:0,rr:0,km:0,list:[]};
+ Object.keys(S.days).filter(k=>k.startsWith(pre)).sort().forEach(k=>{const d=S.days[k],h=+d.h||0;r.list.push([k,d]);r.h+=h;r.n+=+d.n||0;
+  if(h){if(hol(k))r.f+=h;else if(!(dt(k).getDay()%6))r.w+=h}
+  if('VMF'.includes(d.t)&&dt(k).getDay()%6)r.abs+=8;
+  r.rr+=+d.rr||0;if(d.km2&&d.km1)r.km+=Math.max(0,d.km2-d.km1)});
+ const hr=c.mode==='h'?+c.hour:c.base/(c.norm||168);
+ r.ot=Math.max(0,r.h+r.abs-c.norm);
+ const prem=hr*(r.n*c.night+r.w*c.wk+r.f*c.hol)/100;
+ let base=c.mode==='h'?(r.h+r.abs)*hr+r.ot*hr*c.ot/100:+c.base+r.ot*hr*(1+c.ot/100);
+ const e=S.extra[pre]||{},exp=(c.mode==='h'?(r.h+r.abs)*hr:+c.base)*c.years*c.exp/100;
+ r.gross=base+prem+exp+c.items.filter(x=>+x.tx).reduce((a,x)=>a+(+x.a||0),0)+(+e.bonus||0);
+ r.free=c.items.filter(x=>!+x.tx).reduce((a,x)=>a+(+x.a||0),0);
+ r.pens=c.pens?r.gross*.05:0;const t=r.gross-r.pens;
+ r.tax=Math.max(0,Math.min(t,450)-250)*.08+Math.max(0,t-450)*.10;
+ r.ded=+e.ded||0;r.net=t-r.tax+r.free-r.ded;
+ r.lines=[[c.mode==='h'?'Paga sipas orëve':'Paga bazë (me orë shtesë)',base],['Shtesat nata / vikend / festa',prem],['Përvoja',exp],...c.items.filter(x=>+x.tx).map(x=>[x.n,+x.a||0]),['Bonus i muajit',+e.bonus||0],['BRUTO',r.gross],['Kontributi pensional',-r.pens],['Tatimi',-r.tax],...c.items.filter(x=>!+x.tx).map(x=>[x.n+' (pa tatim)',+x.a||0]),['Kredi / ndalesa / avans',-r.ded],['NETO',r.net]];return r}
+const eur=v=>v.toFixed(2)+' €',box=(a,b)=>`<div><small>${a}</small><b>${b}</b></div>`;
+const inp=(id,l,v,type='number')=>`<label>${l}<input id="${id}" type="${type}" step="any" value="${esc(v)}"></label>`;
+const mhead=()=>`<div class="g np"><button onclick="move(-1)">‹ Para</button><button onclick="move(1)">Pas ›</button></div><h1>${['Janar','Shkurt','Mars','Prill','Maj','Qershor','Korrik','Gusht','Shtator','Tetor','Nëntor','Dhjetor'][cur.getMonth()]} ${cur.getFullYear()}</h1>`;
+function move(k){cur=new Date(cur.getFullYear(),cur.getMonth()+k,1);sel=iso(cur);draw()}
+
+// ---------- Faqet ----------
+function home(){const n=new Date(),r=calc(n.getFullYear(),n.getMonth()),td=S.days[iso(n)];
+ let pd=new Date(n.getFullYear(),n.getMonth(),+S.cfg.payday,12);if(iso(pd)<iso(n))pd.setMonth(pd.getMonth()+1);
+ return `<h1>Përshëndetje, shofer</h1><small id="off">${offline}</small><div class="c"><h3>Sot: ${td?T[td.t][0]:'pa regjistrim'}</h3><small>${hol(iso(n))||''}</small><p>Ditë deri te paga: <b>${Math.round((pd-dt(iso(n)))/864e5)}</b></p></div>
+ <div class="c">Norma: ${r.h+r.abs} / ${S.cfg.norm} orë<div class="bar"><i style="width:${Math.min(100,(r.h+r.abs)/S.cfg.norm*100)}%"></i></div></div>
+ <div class="c g">${box('Orë pune',r.h)+box('Orë nate',r.n)+box('Orë shtesë',r.ot)+box('Vikend / festë',r.w+' / '+r.f)+box('Bruto (vlerësim)',eur(r.gross))+box('Neto (vlerësim)',eur(r.net))}</div>`}
+function cal(){const y=cur.getFullYear(),m=cur.getMonth();let h=mhead()+'<div class="c cal">'+['Hë','Ma','Më','En','Pr','Sh','Di'].map(x=>`<small>${x}</small>`).join('')+'<i></i>'.repeat((new Date(y,m,1).getDay()+6)%7);
+ for(let i=1;i<=new Date(y,m+1,0).getDate();i++){const k=iso(new Date(y,m,i)),d=S.days[k];h+=`<button class="${hol(k)?'f ':''}${k===sel?'s':''}" onclick="sel='${k}';draw();$('ed').scrollIntoView()">${i}${d?`<span style="background:${T[d.t][1]}">${d.t}</span>`:''}</button>`}
+ const d=S.days[sel]||{t:'1',h:8,n:0};
+ return h+`</div><small>${Object.entries(T).map(([k,v])=>k+' = '+v[0]).join(', ')}. Korniza e kuqe = festë.</small>
+ <div class="c" id="ed"><h3>${sel.split('-').reverse().join('.')}</h3><small>${hol(sel)||''}</small>
+ <label>Ndërrimi<select id="t" onchange="$('h').value=T[this.value][2];$('nh').value=T[this.value][3]">${Object.entries(T).map(([k,v])=>`<option value="${k}" ${k===d.t?'selected':''}>${v[0]}</option>`).join('')}</select></label>
+ <div class="g">${inp('h','Orë pune',d.h)+inp('nh','Orë nate (22–06)',d.n)+inp('dm','Damperi nr.',d.dm||'','text')+inp('vend','Sektori',d.vend||'','text')+inp('rr','Xhiro',d.rr||'')+'<i></i>'+inp('km1','Km / orë motori nga',d.km1||'')+inp('km2','deri',d.km2||'')}</div>
+ <label>Shënime / defekte<textarea id="note">${esc(d.note)}</textarea></label><button onclick="saveDay()">Ruaj ditën</button><button onclick="delete S.days[sel];save();draw()">Fshi ditën</button></div>
+ <div class="c"><h3>Gjenero rotacionin</h3>${inp('pat','Cikli (1,2,3,D,L)',S.cfg.pattern,'text')+inp('from','Fillimi',sel,'date')+inp('cnt','Sa ditë',56)}<button onclick="gen()">Plotëso ditët bosh</button></div>`}
+function saveDay(){const v=i=>$(i).value;S.days[sel]={t:v('t'),h:+v('h'),n:Math.min(+v('nh'),+v('h')),dm:v('dm'),vend:v('vend'),rr:v('rr'),km1:v('km1'),km2:v('km2'),note:v('note')};save();draw();alert('Dita u ruajt')}
+function gen(){const P=$('pat').value.toUpperCase().split(',').map(x=>x.trim());if(!P.every(x=>T[x])||!$('from').value)return alert('Kontrolloni ciklin dhe datën');
+ S.cfg.pattern=P.join(',');const x=dt($('from').value);for(let i=0;i<Math.min(+$('cnt').value,730);i++){const k=iso(x),t=P[i%P.length];if(!S.days[k])S.days[k]={t,h:T[t][2],n:T[t][3]};x.setDate(x.getDate()+1)}save();draw()}
+function pay(){const c=S.cfg,k=iso(cur).slice(0,7),e=S.extra[k]||{},r=calc(cur.getFullYear(),cur.getMonth());
+ const F={base:'Paga bazë bruto €',hour:'Paga për orë €',years:'Vite përvojë',exp:'% për vit përvoje',norm:'Norma mujore (orë)',ot:'Orë shtesë +%',night:'Nata +%',wk:'Vikendi +%',hol:'Festa +%',payday:'Dita e pagës',leave:'Pushim vjetor (ditë)'};
+ return mhead()+`<div class="c g">${box('Bruto',eur(r.gross))+box('Kontributi 5%',eur(r.pens))+box('Tatimi',eur(r.tax))+box('Neto në dorë',eur(r.net))}</div><small>Punëdhënësi paguan veçmas pensionin: ${eur(r.pens)}. Vlerësim, krahasojeni me fletëpagesën.</small>
+ <div class="c"><h3>Si formohet paga</h3><table>${r.lines.map(([n,v])=>`<tr><td>${esc(n)}</td><td>${eur(v)}</td></tr>`).join('')}</table></div>
+ <div class="c"><h3>Shtesat dhe bonuset mujore</h3><small>Ndryshimet ruhen vetë. Vlejnë për të gjithë muajt.</small>
+ ${c.items.map((x,i)=>`<div class="g" style="margin-top:12px"><input aria-label="Emri" value="${esc(x.n)}" onchange="item(${i},'n',this.value)"><input aria-label="Shuma në euro" type="number" step="any" value="${+x.a||0}" onchange="item(${i},'a',+this.value)"><select aria-label="Tatimi" onchange="item(${i},'tx',+this.value)"><option value="1">Tatohet</option><option value="0" ${+x.tx?'':'selected'}>Pa tatim</option></select><button onclick="delItem(${i})">Fshi</button></div>`).join('')}
+ <button onclick="S.cfg.items.push({n:'Shtesë e re',a:0,tx:1});save();draw()">+ Shto shtesë</button></div>
+ <div class="c"><h3>Ky muaj</h3>${inp('bonus','Bonus bruto €',e.bonus||0)+inp('ded','Kredi / ndalesa / avans €',e.ded||0)}</div>
+ <div class="c"><h3>Cilësimet</h3><label>Mënyra<select id="mode"><option value="m">Pagë mujore</option><option value="h" ${c.mode==='h'?'selected':''}>Me orë</option></select></label><label>Kontributi 5%<select id="pens"><option value="1">Po</option><option value="0" ${+c.pens?'':'selected'}>Jo</option></select></label>
+ <div class="g">${Object.entries(F).map(([i,l])=>inp(i,l,c[i])).join('')}</div>${inp('holidays','Festa shtesë (VVVV-MM-DD, me presje)',c.holidays,'text')}<button onclick="saveCfg()">Ruaj</button></div>`}
+function item(i,k,v){S.cfg.items[i][k]=v;save();draw()}
+function delItem(i){if(confirm('Të fshihet kjo shtesë?')){S.cfg.items.splice(i,1);save();draw()}}
+function saveCfg(){for(const i in S.cfg)if(i!=='items'&&$(i))S.cfg[i]=['mode','holidays'].includes(i)?$(i).value:+$(i).value;S.extra[iso(cur).slice(0,7)]={bonus:+$('bonus').value,ded:+$('ded').value};for(const y in HC)delete HC[y];save();draw();alert('U ruajt')}
+function rep(){const y=cur.getFullYear(),r=calc(y,cur.getMonth()),all=Object.entries(S.days).filter(([k])=>k.startsWith(y+'-')),used=all.filter(([k,d])=>d.t==='V'&&dt(k).getDay()%6&&!hol(k)).length,med=all.filter(([,d])=>d.t==='M').sort();
+ let rows='';for(let m=0;m<12;m++){const q=calc(y,m);if(q.list.length)rows+=`<tr><td>${m+1}/${y}</td><td>${q.h}</td><td>${q.ot}</td><td>${eur(q.gross)}</td><td>${eur(q.net)}</td></tr>`}
+ return mhead()+`<div class="c g">${box('Xhiro',r.rr)+box('Km / orë motori',r.km.toFixed(1))+box('Pushim i shfrytëzuar',used)+box('Pushim i mbetur',S.cfg.leave-used)}</div>
+ <div class="c"><h3>Ditari i muajit</h3>${r.list.map(([k,d])=>`<p>${k.slice(8)}: <b>${T[d.t][0]}</b>, ${d.h} orë ${esc([d.dm&&'Damper '+d.dm,d.vend,d.rr&&d.rr+' xhiro',d.km1&&d.km1+'–'+d.km2,d.note].filter(Boolean).join(', '))}</p>`).join('')||'Regjistroni ditën e parë te Kalendari.'}</div>
+ <div class="c"><h3>Viti ${y}</h3><table><tr><th>Muaji</th><th>Orë</th><th>Shtesë</th><th>Bruto</th><th>Neto</th></tr>${rows}</table></div>
+ <div class="c"><h3>Pushime mjekësore (${med.length} ditë)</h3>${med.map(([k,d])=>`<p>${k}: ${esc(d.note)}</p>`).join('')}</div>
+ <button onclick="csv()">Eksporto CSV (Excel)</button><button onclick="print()">Printo / ruaj PDF</button>
+ <div class="c np"><h3>Siguria e të dhënave</h3><button onclick="down('damperi-backup.json',JSON.stringify(S),'application/json')">Eksporto backup</button><label>Importo backup<input type="file" accept=".json" onchange="imp(this.files[0])"></label><button onclick="wipe()">Pastro të dhënat</button></div>`}
+function down(n,s,t){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:t}));a.download=n;a.click()}
+function csv(){const q=v=>'"'+String(v??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"',r=calc(cur.getFullYear(),cur.getMonth());
+ const L=[['Data','Ndërrimi','Orë','Natë','Damperi','Sektori','Xhiro','Nga','Deri','Shënime'],...r.list.map(([k,d])=>[k,T[d.t][0],d.h,d.n,d.dm,d.vend,d.rr,d.km1,d.km2,d.note]),['Bruto',r.gross.toFixed(2)],['Neto',r.net.toFixed(2)]];
+ down('raporti-'+iso(cur).slice(0,7)+'.csv','\ufeff'+L.map(x=>x.map(q).join(';')).join('\r\n'),'text/csv')}
+async function imp(f){try{const d=JSON.parse(await f.text());if(!d.days||!d.cfg||!Object.values(d.days).every(x=>T[x.t]))throw 0;if(!confirm('Të zëvendësohen të dhënat aktuale?'))return;
+ for(const x of Object.values(d.days)){x.h=+x.h||0;x.n=+x.n||0}S={...DEF,...d,cfg:{...DEF.cfg,...d.cfg}};save();location.reload()}catch(e){alert('Skedar i pavlefshëm')}}
+function wipe(){if(confirm('Të fshihen të GJITHA të dhënat? Kjo nuk kthehet.')){localStorage.removeItem(KEY);location.reload()}}
+
+// ---------- Navigimi ----------
+const NAV=[['Paneli','M3 11l9-8 9 8v10H3z',home],['Kalendari','M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',cal],['Paga','M17 6a7 7 0 100 12M4 10h9M4 14h9',pay],['Raportet','M5 21V10M12 21V3M19 21v-7',rep]];
+let offline=navigator.serviceWorker&&navigator.serviceWorker.controller?'✓ Gati për punë offline':'Offline ende jo gati';
+function draw(){document.body.className=S.theme==='light'?'light':'';
+ $('m').innerHTML=NAV[tab][2]()+(tab?'':'<button onclick="S.theme=S.theme===\'light\'?\'dark\':\'light\';save();draw()">Ndrysho temën (e errët / e çelët)</button>');
+ $('n').innerHTML=NAV.map((x,i)=>`<button class="${i===tab?'on':''}" onclick="tab=${i};cur=new Date();sel=iso(cur);draw()"><svg viewBox="0 0 24 24"><path d="${x[1]}"/></svg>${x[0]}</button>`).join('')}
+draw();
+if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(()=>{offline='✓ Gati për punë offline';if($('off'))$('off').textContent=offline})}
+</script></body></html>
