@@ -79,7 +79,7 @@ function move(k){cur=new Date(cur.getFullYear(),cur.getMonth()+k,1);sel=iso(cur)
 // ---------- Faqet ----------
 function home(){const n=new Date(),r=calc(n.getFullYear(),n.getMonth()),td=S.days[iso(n)];
  let pd=new Date(n.getFullYear(),n.getMonth(),+S.cfg.payday,12);if(iso(pd)<iso(n))pd.setMonth(pd.getMonth()+1);
- return `<h1>Përshëndetje, shofer</h1><small id="off">${offline}</small><div class="c"><h3>Sot: ${td?T[td.t][0]:'pa regjistrim'}</h3><small>${hol(iso(n))||''}</small><p>Ditë deri te paga: <b>${Math.round((pd-dt(iso(n)))/864e5)}</b></p></div>
+ return `<h1>Përshëndetje, Shëndrit</h1><small id="off">${offline}</small><div class="c"><h3>Sot: ${td?T[td.t][0]:'pa regjistrim'}</h3><small>${hol(iso(n))||''}</small><p>Ditë deri te paga: <b>${Math.round((pd-dt(iso(n)))/864e5)}</b></p></div>
  <div class="c">Norma: ${r.h+r.abs} / ${S.cfg.norm} orë<div class="bar"><i style="width:${Math.min(100,(r.h+r.abs)/S.cfg.norm*100)}%"></i></div></div>
  <div class="c g">${box('Orë pune',r.h)+box('Orë nate',r.n)+box('Orë shtesë',r.ot)+box('Vikend / festë',r.w+' / '+r.f)+box('Bruto (vlerësim)',eur(r.gross))+box('Neto (vlerësim)',eur(r.net))}</div>`}
 function cal(){const y=cur.getFullYear(),m=cur.getMonth();let h=mhead()+'<div class="c cal">'+['Hë','Ma','Më','En','Pr','Sh','Di'].map(x=>`<small>${x}</small>`).join('')+'<i></i>'.repeat((new Date(y,m,1).getDay()+6)%7);
@@ -89,7 +89,7 @@ function cal(){const y=cur.getFullYear(),m=cur.getMonth();let h=mhead()+'<div cl
  <div class="c" id="ed"><h3>${sel.split('-').reverse().join('.')}</h3><small>${hol(sel)||''}</small>
  <label>Ndërrimi<select id="t" onchange="$('h').value=T[this.value][2];$('nh').value=T[this.value][3]">${Object.entries(T).map(([k,v])=>`<option value="${k}" ${k===d.t?'selected':''}>${v[0]}</option>`).join('')}</select></label>
  <div class="g">${inp('h','Orë pune',d.h)+inp('nh','Orë nate (22–06)',d.n)+inp('dm','Damperi nr.',d.dm||'','text')+inp('vend','Sektori',d.vend||'','text')+inp('rr','Xhiro',d.rr||'')+'<i></i>'+inp('km1','Km / orë motori nga',d.km1||'')+inp('km2','deri',d.km2||'')}</div>
- <label>Shënime / defekte<textarea id="note">${esc(d.note)}</textarea></label><button onclick="saveDay()">Ruaj ditën</button><button onclick="delete S.days[sel];save();draw()">Fshi ditën</button></div>
+ <label>Shënime / defekte<textarea id="note">${esc(d.note)}</textarea></label><button onclick="saveDay()">Ruaj ditën</button><button onclick="delDay(sel)">Fshi ditën</button></div>
  <div class="c"><h3>Gjenero rotacionin</h3>${inp('pat','Cikli (1,2,3,D,L)',S.cfg.pattern,'text')+inp('from','Fillimi',sel,'date')+inp('cnt','Sa ditë',56)}<button onclick="gen()">Plotëso ditët bosh</button></div>`}
 function saveDay(){const v=i=>$(i).value;S.days[sel]={t:v('t'),h:+v('h'),n:Math.min(+v('nh'),+v('h')),dm:v('dm'),vend:v('vend'),rr:v('rr'),km1:v('km1'),km2:v('km2'),note:v('note')};save();draw();alert('Dita u ruajt')}
 function gen(){const P=$('pat').value.toUpperCase().split(',').map(x=>x.trim());if(!P.every(x=>T[x])||!$('from').value)return alert('Kontrolloni ciklin dhe datën');
@@ -105,7 +105,6 @@ function pay(){const c=S.cfg,k=iso(cur).slice(0,7),e=S.extra[k]||{},r=calc(cur.g
  <div class="c"><h3>Cilësimet</h3><label>Mënyra<select id="mode"><option value="m">Pagë mujore</option><option value="h" ${c.mode==='h'?'selected':''}>Me orë</option></select></label><label>Kontributi 5%<select id="pens"><option value="1">Po</option><option value="0" ${+c.pens?'':'selected'}>Jo</option></select></label>
  <div class="g">${Object.entries(F).map(([i,l])=>inp(i,l,c[i])).join('')}</div>${inp('holidays','Festa shtesë (VVVV-MM-DD, me presje)',c.holidays,'text')}<button onclick="saveCfg()">Ruaj</button></div>`}
 function item(i,k,v){S.cfg.items[i][k]=v;save();draw()}
-function delItem(i){if(confirm('Të fshihet kjo shtesë?')){S.cfg.items.splice(i,1);save();draw()}}
 function saveCfg(){for(const i in S.cfg)if(i!=='items'&&$(i))S.cfg[i]=['mode','holidays'].includes(i)?$(i).value:+$(i).value;S.extra[iso(cur).slice(0,7)]={bonus:+$('bonus').value,ded:+$('ded').value};for(const y in HC)delete HC[y];save();draw();alert('U ruajt')}
 function rep(){const y=cur.getFullYear(),r=calc(y,cur.getMonth()),all=Object.entries(S.days).filter(([k])=>k.startsWith(y+'-')),used=all.filter(([k,d])=>d.t==='V'&&dt(k).getDay()%6&&!hol(k)).length,med=all.filter(([,d])=>d.t==='M').sort();
  let rows='';for(let m=0;m<12;m++){const q=calc(y,m);if(q.list.length)rows+=`<tr><td>${m+1}/${y}</td><td>${q.h}</td><td>${q.ot}</td><td>${eur(q.gross)}</td><td>${eur(q.net)}</td></tr>`}
@@ -129,6 +128,48 @@ let offline=navigator.serviceWorker&&navigator.serviceWorker.controller?'✓ Gat
 function draw(){document.body.className=S.theme==='light'?'light':'';
  $('m').innerHTML=NAV[tab][2]()+(tab?'':'<button onclick="S.theme=S.theme===\'light\'?\'dark\':\'light\';save();draw()">Ndrysho temën (e errët / e çelët)</button>');
  $('n').innerHTML=NAV.map((x,i)=>`<button class="${i===tab?'on':''}" onclick="tab=${i};cur=new Date();sel=iso(cur);draw()"><svg viewBox="0 0 24 24"><path d="${x[1]}"/></svg>${x[0]}</button>`).join('')}
+// ---------- Moduli i avancuar ----------
+S.checks=S.checks||[];S.defects=S.defects||[];S.docs=S.docs||[];S.saved=S.saved||[];S.slip=S.slip||{};
+const today=()=>iso(new Date()),ym=()=>iso(cur).slice(0,7);
+// Çdo fshirje mund të kthehet për 8 sekonda
+function del(fn){const back=JSON.stringify(S);fn();save();draw();$('undo')?.remove();const b=document.createElement('button');b.id='undo';b.textContent='U fshi. Kthe';b.style.cssText='position:fixed;bottom:90px;left:5%;width:90%';b.onclick=()=>{S=JSON.parse(back);save();draw();b.remove()};document.body.append(b);setTimeout(()=>b.remove(),8000)}
+function delDay(k){del(()=>delete S.days[k])}
+function delItem(i){del(()=>S.cfg.items.splice(i,1))}
+function delMonth(){if(confirm('Të fshihen të gjitha ditët e këtij muaji?'))del(()=>Object.keys(S.days).filter(k=>k.startsWith(ym())).forEach(k=>delete S.days[k]))}
+function rm(list,i){del(()=>S[list].splice(i,1))}
+const x=(l,i)=>`<button onclick="rm('${l}',${i})">Fshi</button>`;
+
+const PIKAT=['Frenat','Gomat dhe disqet','Vaji dhe uji','Dritat dhe sirena','Pasqyrat dhe xhamat','Hidraulika e karroserisë','Aparati kundër zjarrit','Rripi i sigurisë','Pajisjet mbrojtëse (helmeta, jeleku)'];
+function addCheck(){const bad=PIKAT.filter((p,i)=>!$('c'+i).checked);S.checks.unshift({d:today(),dm:$('cdm').value,bad});save();draw();alert(bad.length?'U ruajt. Pikat e pakontrolluara raportojini te përgjegjësi.':'U ruajt: të gjitha pikat në rregull')}
+function addDef(){if(!$('dtx').value.trim())return alert('Shkruani defektin');S.defects.unshift({d:today(),dm:$('ddm').value,t:$('dtx').value,ok:0});save();draw()}
+function addDoc(){if(!$('on').value||!$('od').value)return alert('Plotësoni emrin dhe datën');S.docs.push({n:$('on').value,d:$('od').value});save();draw()}
+const left=d=>Math.round((dt(d)-dt(today()))/864e5);
+function share(t){if(navigator.share)navigator.share({text:t}).catch(()=>{});else navigator.clipboard.writeText(t).then(()=>alert('U kopjua'))}
+
+function tools(){return `<h1>Mjetet</h1>
+<div class="c"><h3>Kontrolli para ndërrimit</h3>${inp('cdm','Damperi nr.','','text')}${PIKAT.map((p,i)=>`<label><input type="checkbox" id="c${i}" style="width:auto"> ${p}</label>`).join('')}<button onclick="addCheck()">Ruaj kontrollin</button>
+${S.checks.map((c,i)=>`<p>${esc(c.d)}, damperi ${esc(c.dm)}: ${c.bad.length?'pa kontrolluar: '+esc(c.bad.join(', ')):'në rregull'}</p>${x('checks',i)}`).join('')}</div>
+<div class="c"><h3>Defektet</h3>${inp('ddm','Damperi nr.','','text')+inp('dtx','Përshkrimi','','text')}<button onclick="addDef()">Ruaj defektin</button>
+${S.defects.map((f,i)=>`<p>${f.ok?'✓ I rregulluar':'⚠ I hapur'}: ${esc(f.d)}, damperi ${esc(f.dm)}, ${esc(f.t)}</p><div class="g"><button onclick="S.defects[${i}].ok^=1;save();draw()">Ndrysho statusin</button><button onclick="share('Defekt, damperi '+S.defects[${i}].dm+': '+S.defects[${i}].t)">Dërgo</button></div>${x('defects',i)}`).join('')}</div>
+<div class="c"><h3>Dokumentet me afat</h3>${inp('on','Dokumenti (patenta, kontrolli mjekësor…)','','text')+inp('od','Skadon më','','date')}<button onclick="addDoc()">Ruaj dokumentin</button>
+${S.docs.map((o,i)=>`<p>${esc(o.n)}: ${esc(o.d)} (${left(o.d)} ditë)</p>${x('docs',i)}`).join('')}</div>
+<div class="c"><h3>Urgjenca</h3><a href="tel:112" style="color:var(--ac)">Thirr 112</a></div>`}
+
+// Orari për kalendarin e telefonit
+function ics(){const H={1:[6,14],2:[14,22],3:[22,6],D:[6,18]},f=(d,h)=>iso(d).replace(/-/g,'')+'T'+p2(h)+'0000';
+const E=Object.entries(S.days).filter(([k,d])=>k.startsWith(ym())&&H[d.t]).map(([k,d])=>{const a=dt(k),b=dt(k),[s,e]=H[d.t];if(e<s)b.setDate(b.getDate()+1);return ['BEGIN:VEVENT','UID:'+k+'@damperi','DTSTAMP:'+f(new Date(),0),'DTSTART:'+f(a,s),'DTEND:'+f(b,e),'SUMMARY:Ndërrimi '+T[d.t][0],'END:VEVENT'].join('\r\n')});
+if(!E.length)return alert('S’ka ndërrime këtë muaj');down('orari-'+ym()+'.ics',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//damperi//sq',...E,'END:VCALENDAR'].join('\r\n'),'text/calendar')}
+const summary=()=>{const r=calc(cur.getFullYear(),cur.getMonth());return `Shëndrit, raporti ${ym()}: ${r.h} orë, ${r.n} nate, ${r.ot} shtesë, ${r.rr} xhiro. Bruto ${eur(r.gross)}, Neto ${eur(r.net)}`};
+function keep(){S.saved.unshift({d:today(),t:summary()});save();draw()}
+function extra(){const y=cur.getFullYear(),v=[...Array(12)].map((_,m)=>{const q=calc(y,m);return q.list.length?Math.max(0,q.net):0}),max=Math.max(1,...v),r=calc(y,cur.getMonth()),sl=S.slip[ym()];
+return `<div class="c np"><h3>Neto sipas muajve (1–12)</h3><div style="display:flex;gap:3px;height:90px;align-items:flex-end">${v.map(n=>`<div style="flex:1;background:var(--ac);height:${n/max*100}%"></div>`).join('')}</div></div>
+<div class="c"><h3>Krahaso me fletëpagesën</h3>${inp('slip','Neto e pranuar €',sl??'')}<button onclick="S.slip[ym()]=$('slip').value;save();draw()">Ruaj</button>${sl?`<p>Dallimi: <b>${eur(sl-r.net)}</b></p>`:''}</div>
+<div class="c np"><h3>Veprime</h3><button onclick="keep()">Ruaj raportin e muajit</button><button onclick="share(summary())">Ndaje (WhatsApp, Viber…)</button><button onclick="ics()">Orari në kalendarin e telefonit</button><button onclick="delMonth()">Fshi ditët e muajit</button></div>
+<div class="c"><h3>Raportet e ruajtura</h3>${S.saved.map((s,i)=>`<p>${esc(s.d)}: ${esc(s.t)}</p>${x('saved',i)}`).join('')||'Ende asnjë.'}</div>`}
+NAV[3][2]=()=>rep()+extra();
+NAV[0][2]=()=>home()+S.docs.filter(o=>left(o.d)<=30).map(o=>`<div class="c">⚠ ${esc(o.n)}: ${left(o.d)} ditë deri në skadim</div>`).join('')+(S.defects.some(f=>!f.ok)?'<div class="c">⚠ Keni defekte të hapura</div>':'');
+NAV.push(['Mjetet','M14 6a4 4 0 004 5l-9 9-4-4 9-9a4 4 0 000-1zM15 3l6 6',tools]);
+
 draw();
 if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(()=>{offline='✓ Gati për punë offline';if($('off'))$('off').textContent=offline})}
 </script></body></html>
