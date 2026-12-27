@@ -228,6 +228,48 @@ NAV[1][2]=()=>{const d=S.days[sel];return kalendari().replace('<label>Ndërrimi'
 const paneli=NAV[0][2];
 NAV[0][2]=()=>paneli().replace('<div class="c hero">',`<button style="min-height:56px;font-size:18px;margin:8px 0 12px;background:#37b24d" onclick="hyrje(today())">${S.days[today()]?.in?'✓ Hyrja e sotme u regjistrua':'Hyrje sot (8 orë)'}</button><div class="c hero">`);
 
+// ---------- Sistemi i menaxhimit: udhëtime, automjet, karburant, servis ----------
+S.rec={trips:[],fuel:[],service:[],exp:[],...S.rec};S.veh=S.veh||{};
+document.head.insertAdjacentHTML('beforeend','<style>:root{--bg:#0a1224;--card:#121e36;--ln:#24365a}</style>');
+const M={
+trips:['Udhëtimet',[['d','Data','date'],['s','Nisja','time'],['e','Përfundimi','time'],['a','Ngarkimi'],['b','Shkarkimi'],['mat','Materiali'],['nr','Nr. udhëtimeve','number'],['ton','Ton për udhëtim','number'],['km','Kilometra','number'],['l','Karburant (L)','number'],['v','Vërejtje']]],
+fuel:['Furnizimet',[['d','Data','date'],['l','Litra','number'],['p','Çmimi €/L','number'],['km','Km në furnizim','number']]],
+service:['Servisimet',[['d','Data','date'],['t','Lloji','Vaji|Filtrat|Gomat|Frenat|Hidraulika|Riparim'],['v','Përshkrimi'],['k','Kosto €','number'],['km','Km / orë motori','number'],['nx','Servisi i ardhshëm','date']]],
+exp:['Shpenzimet',[['d','Data','date'],['t','Lloji','Personale|Udhëtimi'],['k','Shuma €','number'],['v','Shënim']]]};
+const ton=a=>a.reduce((s,r)=>s+(+r.nr||0)*(+r.ton||0),0),shuma=(a,f)=>a.reduce((s,r)=>s+f(r),0),muaji=k=>S.rec[k].filter(r=>String(r.d).startsWith(ym()));
+function shto(k){const r={};for(const [f] of M[k][1])r[f]=$(k+f).value;if(!r.d)return alert('Zgjidhni datën');S.rec[k].unshift(r);save();draw()}
+function hiq(k,i){del(()=>S.rec[k].splice(i,1))}
+function eks(k){const q=v=>'"'+String(v??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"',F=M[k][1];down(M[k][0]+'-'+ym()+'.csv','\ufeff'+[F.map(f=>f[1]),...muaji(k).map(r=>F.map(f=>r[f[0]]))].map(x=>x.map(q).join(';')).join('\r\n'),'text/csv')}
+function modul(k){const [title,F]=M[k];return `<div class="c np"><h3>Regjistro</h3>${F.map(([f,l,t='text'])=>t.includes('|')?`<label>${l}<select id="${k+f}">${t.split('|').map(o=>`<option>${o}</option>`).join('')}</select></label>`:inp(k+f,l,f==='d'?today():'',t)).join('')}<button onclick="shto('${k}')">Ruaj</button></div>
+<div class="c"><h3>${title} (${muaji(k).length} këtë muaj)</h3>${S.rec[k].map((r,i)=>String(r.d).startsWith(ym())?`<p>${F.filter(f=>r[f[0]]).map(f=>`<small>${f[1]}:</small> ${esc(r[f[0]])}`).join(', ')}</p><button onclick="hiq('${k}',${i})">Fshi</button>`:'').join('')||'Ende asnjë regjistrim.'}<button onclick="eks('${k}')">Excel (CSV)</button><button onclick="print()">PDF / Printo</button></div>`}
+const udhet=()=>{const w=new Date();w.setDate(w.getDate()-6);const t=S.rec.trips;return mhead()+`<div class="c g">${box('Ton sot',ton(t.filter(r=>r.d===today())))+box('Ton 7 ditë',ton(t.filter(r=>r.d>=iso(w)&&r.d<=today())))+box('Ton në muaj',ton(muaji('trips')))+box('Udhëtime',shuma(muaji('trips'),r=>+r.nr||0))}</div>`+modul('trips')};
+const karb=()=>{const a=S.rec.fuel.filter(r=>+r.km).sort((x,y)=>x.km-y.km),km=a.length>1?a.at(-1).km-a[0].km:0;return mhead()+`<div class="c g">${box('Kosto e muajit',eur(shuma(muaji('fuel'),r=>r.l*r.p)))+box('Mesatarja L/100 km',km?(shuma(a.slice(1),r=>+r.l)/km*100).toFixed(1):'–')}</div>`+modul('fuel')};
+const mirem=()=>mhead()+modul('service')+'<button onclick="go(4)">Defektet dhe checklist</button>';
+const VF=[['m','Marka dhe modeli'],['t','Targat'],['s','Numri serik'],['km','Kilometrat'],['oh','Orët e motorit'],['g','Gjendja teknike'],['kt','Kontrolli teknik skadon','date'],['sg','Sigurimi skadon','date']];
+const gati=()=>S.defects.some(f=>!f.ok&&f.crit)?'⛔ JO gati (defekt kritik)':'Pa defekte kritike të hapura';
+const auto=()=>`<h1>Automjeti</h1><div class="c"><b>${gati()}</b></div><div class="c">${VF.map(([f,l,t='text'])=>inp('v'+f,l,S.veh[f]||'',t)).join('')}<button onclick="VF.forEach(([f])=>S.veh[f]=$('v'+f).value);save();draw()">Ruaj dosjen</button></div>`;
+// checklist: e pashënuar = problem, hapet raport defekti
+PIKAT.push('Ftohësi','Karburanti','Sinjalizimi','Rrjedhje: nuk ka','Dokumentacioni');
+addCheck=function(){const bad=PIKAT.filter((p,i)=>!$('c'+i).checked),dm=$('cdm').value;if(bad.length&&!confirm('Pa shenjë (problem): '+bad.join(', ')+'. Të hapet raport defekti?'))return;
+S.checks.unshift({d:today(),dm,bad});if(bad.length)S.defects.unshift({d:today(),dm,t:bad.join(', '),ok:0,crit:bad.some(p=>/Fren|Gom|Hidraul|Rrjedh/.test(p))});save();draw();alert(gati())};
+// hyrje / pauzë / dalje
+function hyr(){S.clock={a:Date.now(),br:[]};save();draw()}
+function pauze(){const c=S.clock;c.p?(c.br.push([c.p,Date.now()]),c.p=0):c.p=Date.now();save();draw()}
+function dil(){const c=S.clock,z=Date.now();if(c.p)c.br.push([c.p,z]);let min=0,nate=0;for(let t=c.a;t<z&&min<1440;t+=6e4){if(c.br.some(([x,y])=>t>=x&&t<y))continue;min++;const h=new Date(t).getHours();if(h>=22||h<6)nate++}
+const k=iso(new Date(c.a)),h=+(min/60).toFixed(2),d=S.days[k];if(!confirm('Të ruhen '+h+' orë për '+k+'?'))return;S.days[k]={t:'1',...d,h,n:+(nate/60).toFixed(2),in:1};delete S.clock;save();draw()}
+const kal2=NAV[1][2];NAV[1][2]=()=>`<div class="c"><h3>Hyrje / Dalje</h3>${S.clock?`<p>Hyrja: ${new Date(S.clock.a).toLocaleTimeString('sq',{hour:'2-digit',minute:'2-digit'})}${S.clock.p?' (në pauzë)':''}</p><button onclick="pauze()">${S.clock.p?'Vazhdo punën':'Pauzë'}</button><button onclick="dil()">Dalje</button>`:'<button onclick="hyr()">Hyrje tani</button>'}</div>`+kal2();
+const pg=NAV[2][2];NAV[2][2]=()=>{const r=calc(cur.getFullYear(),cur.getMonth()),e=shuma(muaji('exp'),x=>+x.k||0);return pg()+`<div class="c g">${box('Shpenzime',eur(e))+box('Mbetet',eur(r.net-e))}</div>`+modul('exp')};
+// asistent offline me përgjigje të gatshme (nuk është AI)
+const KB=[['Temperatura / ftohësi','Ndaloni në vend të sigurt. Mos e hapni kapakun e radiatorit të nxehtë. Njoftoni mekanikun.'],['Presioni i vajit','Fikni motorin sapo të jeni në vend të sigurt dhe mos e ndizni pa kontroll.'],['Frenat / presioni i ajrit','DEFEKT KRITIK: ndaloni sigurt dhe mos vazhdoni pa kontrollin e mekanikut.'],['Hidraulika','Mos hyni nën karroserinë e ngritur pa mbështetës sigurie. Raportoni rrjedhjen.'],['Gomat','Kontrolloni presionin dhe prerjet para nisjes. Gomën e fryrë mbi masë mos e shkarkoni vetë.'],['Kursimi i karburantit','Shmangni punën e gjatë në vend, nisuni butë dhe mbani presionin e duhur në goma.']];
+const asist=()=>`<h1>Asistenti</h1><small>Udhëzues offline me këshilla të përgjithshme, jo AI. Nuk e zëvendëson mekanikun; ndiqni manualin dhe rregullat e punës.</small>${KB.map(([q,a])=>`<details class="c"><summary><b>${q}</b></summary><p>${a}</p></details>`).join('')}`;
+const cil=()=>`<h1>Cilësimet</h1><div class="c">${inp('pin','PIN i ri (bosh = pa PIN)','','password')}<button onclick="S.pin=$('pin').value;save();alert(S.pin?'PIN u ruajt':'PIN u hoq')">Ruaj PIN</button><small>PIN vetëm e mbyll ekranin, nuk i shifron të dhënat. Mos e harroni.</small></div><button onclick="go(2)">Normat e pagës</button><button onclick="go(3)">Backup dhe rikthim</button>`;
+const menu=()=>`<h1>Menu</h1><div class="g">${[['Paneli',0],['Orari dhe Kalendari',1],['Udhëtimet',5],['Automjeti',6],['Karburanti',7],['Mirëmbajtja',8],['Paga',2],['Raportet',3],['Checklist',4],['Asistenti',9],['Cilësimet',10]].map(([n,i])=>`<button style="min-height:72px" onclick="go(${i})">${n}</button>`).join('')}</div>`;
+[udhet,auto,karb,mirem,asist,cil,menu].forEach(f=>NAV.push(['','',f]));
+const bal=NAV[0][2];NAV[0][2]=()=>{const t=S.rec.trips.filter(r=>r.d===today()),next=S.rec.service.filter(r=>r.nx>=today()).sort((a,b)=>a.nx.localeCompare(b.nx))[0],m=Object.entries(S.days).filter(([k])=>k.startsWith(today().slice(0,7)));
+return bal()+`<div class="c g">${box('Statusi',S.clock?(S.clock.p?'Pauzë':'Në punë'):'Jashtë pune')+box('Orë sot',S.days[today()]?.h||0)+box('Udhëtime sot',shuma(t,r=>+r.nr||0))+box('Ton sot',ton(t))+box('Ditë pune',m.filter(([,d])=>+d.h).length)+box('Ditë pushimi',m.filter(([,d])=>'LVMF'.includes(d.t)).length)}</div><div class="c">${gati()}<br><small>${next?'Servisi: '+esc(next.t)+' më '+esc(next.nx):'Pa servis të planifikuar'}</small></div>`};
+const baz=draw;draw=function(){baz();$('n').innerHTML=[['Paneli',0,0],['Orari',1,1],['Udhëtimet',5,3],['Raportet',3,3],['Menu',11,4]].map(([n,i,p])=>`<button class="${i===tab?'on':''}" onclick="go(${i})">${ic(NAV[p][1])}${n}</button>`).join('')};
+if(S.pin){const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:9;background:var(--bg);padding:30% 24px';o.innerHTML='<h1>Shkruani PIN</h1><input type="password" inputmode="numeric">';o.firstElementChild.nextElementSibling.oninput=e=>{if(e.target.value===S.pin)o.remove()};document.body.append(o)}
+
 draw();
 if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(()=>{offline='✓ Gati për punë offline';if($('off'))$('off').textContent=offline})}
 </script></body></html>
